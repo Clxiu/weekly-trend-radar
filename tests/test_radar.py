@@ -3,10 +3,14 @@ from datetime import UTC, datetime, timedelta
 
 from radar.analysis import analyse, deduplicate, trending_terms
 from radar.report import render
-from radar.sources import Story, clean_url
+from radar.sources import HN_AI_TITLE, Story, clean_url
 
 
 class RadarTests(unittest.TestCase):
+    def test_hn_keyword_matching_filters_prefix_noise(self):
+        self.assertIsNone(HN_AI_TITLE.search("Air traffic recordings"))
+        self.assertIsNotNone(HN_AI_TITLE.search("AI agent releases were announced"))
+
     def test_week_over_week_rate_accounts_for_sample_size(self):
         rows = trending_terms(
             [{"agents", "stable"}, {"agents", "stable"}, {"agents"}, set()],

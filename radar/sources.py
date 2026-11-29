@@ -8,8 +8,13 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
-GDELT_QUERY = '("artificial intelligence" OR "large language model" OR "generative AI") sourcelang:eng'
+GDELT_QUERY = "artificial intelligence sourcelang:eng"
 HN_QUERY = "AI"
+HN_AI_TITLE = re.compile(
+    r"\b(?:ai|llms?|artificial intelligence|machine learning|openai|chatgpt|llama|anthropic|claude|gemini)\b",
+    re.IGNORECASE,
+)
+GDELT_LIMIT = 50
 
 
 @dataclass(frozen=True)
@@ -64,7 +69,7 @@ def gdelt(start, end):
         "mode": "artlist",
         "format": "json",
         "sort": "DateDesc",
-        "maxrecords": 200,
+        "maxrecords": GDELT_LIMIT,
         "startdatetime": start.strftime("%Y%m%d%H%M%S"),
         "enddatetime": end.strftime("%Y%m%d%H%M%S"),
     })
@@ -78,7 +83,7 @@ def gdelt(start, end):
             continue
         if title and url and start <= date < end:
             stories.append(Story(title, url, date, "GDELT"))
-    return stories, len(articles) >= 200
+    return stories, len(articles) >= GDELT_LIMIT
 
 
 def hacker_news(start, end):
@@ -100,7 +105,7 @@ def hacker_news(start, end):
             date = datetime.fromtimestamp(row["created_at_i"], UTC)
         except (KeyError, TypeError, ValueError, OverflowError, OSError):
             continue
-        if title and start <= date < end:
+        if HN_AI_TITLE.search(title) and start <= date < end:
             stories.append(Story(title, clean_url(row.get("url")) or discussion, date, "Hacker News", discussion))
     return stories, len(hits) >= 100
 
