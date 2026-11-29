@@ -1,0 +1,39 @@
+# Weekly Trend Radar
+
+A small AI and technology trend tracker. It compares two seven-day windows, surfaces rising words and phrases, and groups related headlines into topics with links to the underlying news and discussions.
+
+[Project plan](PLAN.md) · [Architecture and data](docs/architecture.md) · [MCP setup](docs/mcp.md)
+
+## Run locally
+
+Python 3.11 or newer is required. The collector and report generator use the standard library.
+
+```sh
+python -m radar
+```
+
+Open `out/index.html` in a browser. The same run writes `out/report.json` for the MCP server. Use `python -m radar --output reports` to choose a different output directory.
+
+## What the report shows
+
+- **Rising terms** — words and two-word phrases appearing in at least two distinct headlines, ranked by gains in their share of headlines.
+- **Topics** — clusters of related headlines, with representative titles, recurring terms, source domains, and evidence links.
+- **Coverage** — how many records each provider contributed in each window, plus any failures or result caps.
+
+The default sources are [GDELT DOC](https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/) and [Hacker News Search](https://hn.algolia.com/api). These requests require no API key. Analysis runs locally without a paid model. The dashboard describes a bounded sample of English-language coverage and discussion.
+
+## Automatic refresh
+
+The [GitHub Actions workflow](.github/workflows/radar.yml) runs daily at 03:17 UTC, on pushes to `main` that change the collector, tests, or workflow, and on manual dispatch. In the run summary, download the **trend-report** artifact and open its `index.html`. The archive includes the JSON file for use with MCP.
+
+## MCP and development
+
+Install the optional MCP SDK inside a Python environment, generate a report, and start the read-only stdio server.
+
+```sh
+python -m pip install -r requirements-mcp.txt
+python -m radar
+python mcp_server.py
+```
+
+The server waits for an MCP client on stdin. See the [MCP setup guide](docs/mcp.md) for client configuration and tool examples. Run local checks with `python -m unittest discover -s tests`.

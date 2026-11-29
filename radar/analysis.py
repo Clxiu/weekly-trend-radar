@@ -1,0 +1,143 @@
+"""Compare headline vocabulary across weeks and group related titles."""
+import math
+import re
+from collections import Counter, defaultdict
+from datetime import timedelta
+from urllib.parse import urlsplit
+
+STOP = frozenset("""
+a an and are as at be been being but by can could did do does for from had has have how in into is it its
+may more most new news of on one or our out over says said should than that the their them then there these
+they this those to up us use using was we were what when where which who will with would you your
+ai artificial intelligence model models large language generative technology tech latest
+""".split())
+TOKEN = re.compile(r"[a-z][a-z0-9-]{1,23}", re.IGNORECASE)
+
+
+def features(title):
+    words = [part.lower().strip("-") for part in TOKEN.findall(title)]
+    return ({word for word in words if word and word not in STOP}
+            | {f"{left} {right}" for left, right in zip(words, words[1:])
+               if left not in STOP and right not in STOP and left and right})
+
+
+def deduplicate(stories):
+    """Collapse URL aliases and exact headline copies, preserving community links and publishers."""
+    groups = []
+    indexed = {}
+    for story in sorted(stories, key=lambda item: item.date):
+        keys = (("url", story.url), ("title", " ".join(TOKEN.findall(story.title.lower()))))
+        matches = {indexed[key] for key in keys if key in indexed}
+        if matches:
+            destination = min(matches)
+        else:
+            destination = len(groups)
+            groups.append({"story": story, "publishers": set(), "links": set(), "keys": set()})
+        group = groups[destination]
+        for match in matches - {destination}:
+            other = groups[match]
+            group["publishers"].update(other["publishers"])
+            group["links"].update(other["links"])
+            group["keys"].update(other["keys"])
+            groups[match] = None
+        group["keys"].update(keys)
+        group["publishers"].add(urlsplit(story.url).hostname.removeprefix("www."))
+        group["links"].add((story.url, story.source))
+        if story.discussion:
+            group["links"].add((story.discussion, "Hacker News discussion"))
+        for key in group["keys"]:
+            indexed[key] = destination
+    return [group for group in groups if group is not None]
+
+
+def counts(sets):
+    count = Counter()
+    for terms in sets:
+        count.update(terms)
+    return count
+
+
+def trending_terms(current, previous):
+    if not current or not previous:
+        return []
+    latest, prior = counts(current), counts(previous)
+    words = []
+    for term, hits in latest.items():
+        previous_hits = prior[term]
+        now_rate = hits / len(current)
+        old_rate = previous_hits / len(previous)
+        if hits >= 2 and now_rate > old_rate:
+            words.append({"term": term, "current": hits, "previous": previous_hits,
+                          "rate_change_pp": round(100 * (now_rate - old_rate), 2),
+                          "score": round((now_rate - old_rate) * math.log1p(hits), 6)})
+    return sorted(words, key=lambda row: (-row["score"], -row["current"], row["term"]))[:20]
+
+
+def dot(left, right):
+    return sum(weight * right.get(term, 0) for term, weight in left.items())
+
+
+def topic_clusters(groups, sets):
+    if not groups:
+        return []
+    frequency = counts(sets)
+    vectors = []
+    for terms in sets:
+        weights = {term: (1 + math.log((len(groups) + 1) / (frequency[term] + 1)))
+                   * (1.4 if " " in term else 1) for term in terms}
+        norm = math.sqrt(sum(weight ** 2 for weight in weights.values())) or 1
+        vectors.append({term: weight / norm for term, weight in weights.items()})
+    clusters = []
+    for index, vector in enumerate(vectors):
+        best_score, best_cluster = 0.21, None
+        for cluster in clusters:
+            center, members = cluster
+            center_norm = math.sqrt(sum(value ** 2 for value in center.values())) or 1
+            score = dot(vector, center) / center_norm
+            if score >= best_score:
+                best_score, best_cluster = score, cluster
+        if best_cluster is None:
+            best_cluster = [defaultdict(float), []]
+            clusters.append(best_cluster)
+        center, members = best_cluster
+        members.append(index)
+        for term, weight in vector.items():
+            center[term] += weight
+
+    topics = []
+    for center, members in clusters:
+        if len(members) < 2:
+            continue
+        representative = max(members, key=lambda index: dot(vectors[index], center))
+        common = counts(sets[index] for index in members)
+        keywords = sorted((term for term in common if common[term] >= 2),
+                          key=lambda term: (-common[term], -int(" " in term), -center[term], term))[:6]
+        publishers = sorted(set().union(*(groups[index]["publishers"] for index in members)))
+        evidence = sorted(members, key=lambda index: (-dot(vectors[index], center), index))[:6]
+        items = []
+        for index in evidence:
+            group = groups[index]
+            story = group["story"]
+            items.append({"title": story.title, "date": story.date.isoformat(),
+                          "links": [{"url": link, "source": provider} for link, provider in sorted(group["links"])[:6]]})
+        topics.append({"label": groups[representative]["story"].title, "size": len(members),
+                       "sources": publishers, "keywords": keywords, "evidence": items})
+    return sorted(topics, key=lambda topic: (-len(topic["sources"]), -topic["size"], topic["label"]))[:10]
+
+
+def analyse(stories, coverage, end):
+    middle = end - timedelta(days=7)
+    start = end - timedelta(days=14)
+    groups = deduplicate(story for story in stories if start <= story.date < end)
+    current = [group for group in groups if group["story"].date >= middle]
+    previous = [group for group in groups if group["story"].date < middle]
+    current_terms = [features(group["story"].title) for group in current]
+    previous_terms = [features(group["story"].title) for group in previous]
+    words = trending_terms(current_terms, previous_terms)
+    for word in words:
+        word["examples"] = [{"title": group["story"].title, "url": group["story"].url}
+                            for group, terms in zip(current, current_terms)
+                            if word["term"] in terms][:4]
+    return {"schema_version": 1, "generated_at": end.isoformat(), "current_start": middle.isoformat(),
+            "previous_start": start.isoformat(), "current_count": len(current), "previous_count": len(previous),
+            "coverage": coverage, "trending_words": words, "topics": topic_clusters(current, current_terms)}

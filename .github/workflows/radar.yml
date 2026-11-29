@@ -1,0 +1,36 @@
+name: Refresh trend report
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'radar/**'
+      - 'tests/**'
+      - '.github/workflows/radar.yml'
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trend-report
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests
+      - run: python -m radar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trend-report
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
