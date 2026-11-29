@@ -1,12 +1,14 @@
-"""Keyless adapters for bounded samples from GDELT and Hacker News."""
+"""Keyless adapters for search APIs and publisher RSS feeds."""
 import json
 import re
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from email.utils import parsedate_to_datetime
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
+from xml.etree import ElementTree
 
 GDELT_QUERY = "artificial intelligence sourcelang:eng"
 HN_QUERY = "AI"
@@ -15,6 +17,13 @@ HN_AI_TITLE = re.compile(
     re.IGNORECASE,
 )
 GDELT_LIMIT = 50
+NEWS_FEEDS = {
+    "Ars Technica AI": "https://arstechnica.com/ai/feed/",
+    "MIT News AI": "https://news.mit.edu/topic/mitartificial-intelligence2-rss.xml",
+    "Hugging Face Blog": "https://huggingface.co/blog/feed.xml",
+    "OpenAI News": "https://openai.com/news/rss.xml",
+}
+FEED_MAX_BYTES = 2_000_000
 
 
 @dataclass(frozen=True)
@@ -110,6 +119,56 @@ def hacker_news(start, end):
     return stories, len(hits) >= 100
 
 
+def read_rss(name, endpoint):
+    request = Request(endpoint, headers={"User-Agent": "WeeklyTrendRadar/0.1",
+                                        "Accept": "application/rss+xml, application/xml, text/xml"})
+    try:
+        with urlopen(request, timeout=12) as response:
+            payload = response.read(FEED_MAX_BYTES + 1)
+        if len(payload) > FEED_MAX_BYTES:
+            raise RuntimeError("feed exceeds size limit")
+        root = ElementTree.fromstring(payload)
+    except HTTPError as error:
+        raise RuntimeError(f"HTTP {error.code}") from error
+    except (URLError, TimeoutError, ElementTree.ParseError) as error:
+        raise RuntimeError(type(error).__name__) from error
+    channel = root.find("channel")
+    if channel is None:
+        raise RuntimeError("expected an RSS channel")
+
+    stories = []
+    for item in channel.findall("item"):
+        title, url = clean_title(item.findtext("title")), clean_url(item.findtext("link"))
+        try:
+            date = parsedate_to_datetime(item.findtext("pubDate", ""))
+            date = date.replace(tzinfo=UTC) if date.tzinfo is None else date.astimezone(UTC)
+        except (ValueError, TypeError, OverflowError):
+            continue
+        if title and url:
+            stories.append(Story(title, url, date, name))
+    return stories
+
+
+def collect_feeds(start, middle, end):
+    stories, coverage = [], []
+    for name, endpoint in NEWS_FEEDS.items():
+        try:
+            records = read_rss(name, endpoint)
+        except RuntimeError as error:
+            coverage.append({"source": name, "included": False, "previous": 0, "current": 0,
+                             "capped": False, "comparison": False, "errors": [str(error)]})
+            continue
+        prior = [story for story in records if start <= story.date < middle]
+        current = [story for story in records if middle <= story.date < end]
+        # Publisher feeds may only expose a short tail. Compare only if the visible
+        # feed reaches the beginning of the prior week.
+        comparable = any(story.date <= start for story in records)
+        stories.extend(prior + current if comparable else current)
+        coverage.append({"source": name, "included": True, "previous": len(prior), "current": len(current),
+                         "capped": not comparable, "comparison": comparable, "errors": []})
+    return stories, coverage
+
+
 def collect(end):
     """Use only providers with data access for both periods, even if a period is empty."""
     boundaries = (end - timedelta(days=14), end - timedelta(days=7), end)
@@ -131,5 +190,6 @@ def collect(end):
         if not errors:
             stories.extend(previous + current)
         coverage.append({"source": name, "included": not errors, "previous": len(previous),
-                         "current": len(current), "capped": previous_capped or current_capped, "errors": errors})
-    return stories, coverage
+                         "current": len(current), "capped": previous_capped or current_capped, "comparison": not errors, "errors": errors})
+    additional, feed_coverage = collect_feeds(*boundaries)
+    return stories + additional, coverage + feed_coverage

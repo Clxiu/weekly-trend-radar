@@ -25,7 +25,8 @@ Produce a repeatable weekly briefing that explains which AI and technology terms
 ## Milestone 3 · Broaden coverage
 
 - [ ] Add source presets and a timezone setting after the default AI feed has a stable baseline.
-- [ ] Add more keyless sources with suitable usage terms and validate their effect on coverage.
+- [x] Add four public publisher RSS feeds for news, research, and release coverage.
+- [x] Publish a single weekly topic with an extractive briefing and source links.
 - [ ] Evaluate local semantic embeddings against the lexical baseline before adding a model dependency.
 
 Paid X API access, Facebook approval workflows, and a remote MCP deployment are outside the initial scope.

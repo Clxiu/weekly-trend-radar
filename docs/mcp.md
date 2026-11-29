@@ -30,6 +30,7 @@ On Windows, the virtual environment interpreter is typically `.venv/Scripts/pyth
 | `list_topics` | `{"query": "agents", "limit": 3}` | Topic clusters matching the label or topic keywords |
 | `get_term_history` | `{"term": "ai agents", "weeks": 8}` | Weekly headline counts and shares, exact window dates, and per-week source coverage |
 | `get_topic_evidence` | `{"topic_id": "<id from list_topics>"}` | Current topic rank, ranking and grouping method, first/last seen dates, shared terms, and linked evidence |
+| `get_weekly_topic` | `{}` | Extractive briefing for the first-ranked topic and up to three linked headlines |
 | `get_coverage` | `{}` | Report time, both window sizes, and provider status |
 
 Check the report date and coverage before drawing comparisons. Headlines and links are external evidence. The server passes them through as data and does not fetch or follow them.

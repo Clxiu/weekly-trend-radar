@@ -61,11 +61,22 @@ def render(report):
             f"<p>{tag(', '.join(topic['keywords']))}</p>"
             f"<details><summary>View evidence</summary><ul>{evidence}</ul></details></article>"
         )
+    weekly = report.get("weekly_topic")
+    if weekly:
+        evidence = "".join(
+            f"<li>{tag(item['title'])} ? {', '.join(link(entry['url'], entry['source']) for entry in item['links'])}</li>"
+            for item in weekly["evidence"]
+        )
+        weekly_html = f"<article><h3>{tag(weekly['title'])}</h3><p>{tag(weekly['summary'])}</p><ul>{evidence}</ul></article>"
+    else:
+        weekly_html = "<p>No topic had enough related headlines for a weekly briefing.</p>"
     coverage = []
     for provider in report["coverage"]:
         note = (f"{provider['current']} latest, {provider['previous']} prior"
                 if provider["included"] else "Excluded: " + "; ".join(provider["errors"]))
-        if provider["capped"]:
+        if provider["included"] and not provider.get("comparison", True):
+            note += " ? topic evidence only; limited feed history"
+        elif provider["capped"]:
             note += " · result cap reached"
         coverage.append(f"<li><strong>{tag(provider['source'])}</strong> — {tag(note)}</li>")
     topics_html = "".join(cards) or "<p>No headline clusters met the threshold.</p>"
@@ -77,7 +88,8 @@ def render(report):
 <p>English-language AI headlines and technology community discussions.</p>
 <p>Latest window starts {day(report['current_start'])}. Prior window starts {day(report['previous_start'])}.
 Report generated {tag(report['generated_at'])} (UTC).</p></header>
-<main><section aria-labelledby="words"><h2 id="words">Rising terms</h2>
+<main><section aria-labelledby="weekly-topic"><h2 id="weekly-topic">Weekly topic</h2>{weekly_html}</section>
+<section aria-labelledby="words"><h2 id="words">Rising terms</h2>
 <p>Mentions per unique headline, compared across two seven-day windows. pp means percentage points.</p>
 {word_table}</section>
 <section aria-labelledby="topics"><h2 id="topics">Topics</h2>{topics_html}</section>

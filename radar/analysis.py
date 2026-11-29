@@ -130,10 +130,39 @@ def topic_clusters(groups, sets):
     return sorted(topics, key=lambda topic: (-len(topic["sources"]), -topic["size"], topic["label"]))[:10]
 
 
+def weekly_brief(topics):
+    if not topics:
+        return None
+    topic = topics[0]
+    publishers = len(topic["sources"])
+    keywords = ", ".join(topic["keywords"][:3])
+    summary = (
+        f"This topic ranked first in the seven-day sample, with {topic['size']} distinct headlines "
+        f"across {publishers} publisher {'domain' if publishers == 1 else 'domains'}. "
+        f"Coverage in the cluster ran from {topic['first_seen'][:10]} to {topic['last_seen'][:10]} UTC."
+    )
+    if keywords:
+        summary += f" The headlines most often shared these terms: {keywords}."
+    # Select evidence from distinct outlets before using another item from the same outlet.
+    selected, deferred, domains = [], [], set()
+    for item in topic["evidence"]:
+        domain = urlsplit(item["links"][0]["url"]).hostname
+        if domain in domains:
+            deferred.append(item)
+        else:
+            domains.add(domain)
+            selected.append(item)
+    return {"topic_id": topic["id"], "title": topic["label"], "summary": summary,
+            "headline_count": topic["size"], "publisher_count": publishers,
+            "evidence": (selected + deferred)[:3]}
+
+
 def analyse(stories, coverage, end):
     middle = end - timedelta(days=7)
     start = end - timedelta(days=14)
-    groups = deduplicate(story for story in stories if start <= story.date < end)
+    samples = [story for story in stories if start <= story.date < end]
+    context_only = {item["source"] for item in coverage if not item.get("comparison", True)}
+    groups = deduplicate(story for story in samples if story.source not in context_only)
     current = [group for group in groups if group["story"].date >= middle]
     previous = [group for group in groups if group["story"].date < middle]
     current_terms = [features(group["story"].title) for group in current]
@@ -144,6 +173,8 @@ def analyse(stories, coverage, end):
         word["examples"] = [{"title": group["story"].title, "url": group["story"].url}
                             for group, terms in zip(current, current_terms)
                             if word["term"] in terms][:4]
+    topic_groups = deduplicate(story for story in samples if story.date >= middle)
+    topics = topic_clusters(topic_groups, [features(group["story"].title) for group in topic_groups])
     return {"schema_version": 2, "generated_at": end.isoformat(), "current_start": middle.isoformat(),
             "previous_start": start.isoformat(), "current_count": len(current), "previous_count": len(previous),
-            "coverage": coverage, "term_counts": all_current_counts, "trending_words": words, "topics": topic_clusters(current, current_terms)}
+            "coverage": coverage, "term_counts": all_current_counts, "trending_words": words, "topics": topics, "weekly_topic": weekly_brief(topics)}

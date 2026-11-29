@@ -1,9 +1,10 @@
 import unittest
 from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
 
 from radar.analysis import analyse, deduplicate, trending_terms
 from radar.report import render
-from radar.sources import HN_AI_TITLE, Story, clean_url
+from radar.sources import HN_AI_TITLE, Story, clean_url, collect_feeds
 
 
 class RadarTests(unittest.TestCase):
@@ -43,8 +44,26 @@ class RadarTests(unittest.TestCase):
         self.assertEqual((report["current_count"], report["previous_count"]), (2, 1))
         self.assertIn("coding agents", {row["term"] for row in report["trending_words"]})
         self.assertEqual(report["topics"][0]["size"], 2)
+        self.assertEqual(report["weekly_topic"]["topic_id"], report["topics"][0]["id"])
+        self.assertEqual(report["weekly_topic"]["publisher_count"], 2)
+        self.assertEqual(len(report["weekly_topic"]["evidence"]), 2)
         self.assertIn("&lt;script&gt;", render(report))
         self.assertNotIn("<script>", render(report))
+
+
+    def test_short_feed_enriches_topics_without_biasing_term_comparison(self):
+        now = datetime(2026, 11, 29, tzinfo=UTC)
+        current = Story("Coding agents add sandbox controls", "https://news.test/agents", now - timedelta(days=2), "Publisher")
+        with patch("radar.sources.NEWS_FEEDS", {"Publisher": "https://news.test/feed"}), patch(
+            "radar.sources.read_rss", return_value=[current]
+        ):
+            stories, coverage = collect_feeds(now - timedelta(days=14), now - timedelta(days=7), now)
+        self.assertFalse(coverage[0]["comparison"])
+        stories.append(Story("Coding agents add stronger sandbox controls", "https://other.test/agents",
+                             now - timedelta(days=1), "GDELT"))
+        report = analyse(stories, coverage, now)
+        self.assertEqual(report["current_count"], 1)
+        self.assertEqual(report["weekly_topic"]["headline_count"], 2)
 
 
 if __name__ == "__main__":

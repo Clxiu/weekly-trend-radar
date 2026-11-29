@@ -16,11 +16,12 @@ Open `out/index.html` in a browser. The same run writes `out/report.json` and up
 
 ## What the report shows
 
+- **Weekly topic** ? the first-ranked cluster, with a brief evidence-based summary and selected headlines from distinct outlets where possible.
 - **Rising terms** — words and two-word phrases appearing in at least two distinct headlines, ranked by gains in their share of headlines.
 - **Topics** — clusters of related headlines, with representative titles, recurring terms, source domains, and evidence links.
 - **Coverage** — how many records each provider contributed in each window, plus any failures or result caps.
 
-The default sources are [GDELT DOC](https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/) and [Hacker News Search](https://hn.algolia.com/api). These requests require no API key. Analysis runs locally without a paid model. The dashboard describes a bounded sample of English-language coverage and discussion.
+The default sources are [GDELT DOC](https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/), [Hacker News Search](https://hn.algolia.com/api), and the public RSS feeds from Ars Technica, MIT News, Hugging Face, and OpenAI. These requests require no API key. Analysis runs locally without a paid model. The dashboard describes a bounded sample of English-language coverage and discussion.
 
 ## Automatic refresh
 

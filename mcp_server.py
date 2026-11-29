@@ -59,6 +59,14 @@ def list_topics(query: str = "", limit: int = 5) -> dict:
 
 
 @mcp.tool(annotations=READ_ONLY)
+def get_weekly_topic() -> dict:
+    """Get the leading topic, an extractive briefing and links for the latest seven-day sample."""
+    report = load_report()
+    return {"generated_at": report["generated_at"], "current_start": report["current_start"],
+            "coverage": report["coverage"], "weekly_topic": report.get("weekly_topic")}
+
+
+@mcp.tool(annotations=READ_ONLY)
 def get_coverage() -> dict:
     """Check report age, sample sizes, source failures and provider result caps."""
     report = load_report()
