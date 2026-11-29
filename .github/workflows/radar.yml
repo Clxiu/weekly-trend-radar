@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: trend-report
@@ -27,7 +27,40 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tests
+      - name: Restore weekly history
+        id: history
+        run: |
+          if git ls-remote --exit-code origin refs/heads/trend-history >/dev/null; then
+            git fetch --no-tags origin refs/heads/trend-history:refs/remotes/origin/trend-history
+            mkdir -p out
+            git show origin/trend-history:history.json > out/history.json
+            echo 'exists=true' >> "$GITHUB_OUTPUT"
+          else
+            status=$?
+            if [ "$status" -ne 2 ]; then
+              exit "$status"
+            fi
+            echo 'exists=false' >> "$GITHUB_OUTPUT"
+          fi
       - run: python -m radar
+      - name: Save weekly history
+        env:
+          ARCHIVE_EXISTS: ${{ steps.history.outputs.exists }}
+        run: |
+          archive="$RUNNER_TEMP/radar-history"
+          if [ "$ARCHIVE_EXISTS" = true ]; then
+            git worktree add --detach "$archive" origin/trend-history
+          else
+            git worktree add --detach "$archive" HEAD
+            git -C "$archive" switch --orphan trend-history
+          fi
+          cp out/history.json "$archive/history.json"
+          git -C "$archive" add -- history.json
+          if git -C "$archive" diff --cached --quiet; then
+            exit 0
+          fi
+          git -C "$archive" -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Update weekly trend snapshot'
+          git -C "$archive" push origin HEAD:refs/heads/trend-history
       - uses: actions/upload-artifact@v4
         with:
           name: trend-report

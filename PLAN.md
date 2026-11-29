@@ -18,7 +18,9 @@ Produce a repeatable weekly briefing that explains which AI and technology terms
 - [ ] Build a labelled set of headline pairs covering paraphrases, syndicated copies, and unrelated stories with similar wording.
 - [ ] Report cluster precision and recall on the labelled set and inspect false merges and splits.
 - [ ] Compare rankings across sources and manually review examples of noisy terms that slip through.
-- [ ] Capture run history so the dashboard can show changes across several weeks.
+- [x] Save weekly snapshots with full term counts and query their history in MCP.
+- [x] Expose topic ranking, shared keywords and source links through MCP.
+- [ ] Add term history charts to the HTML dashboard.
 
 ## Milestone 3 · Broaden coverage
 

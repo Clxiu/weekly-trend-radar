@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .analysis import analyse
+from .history import add_snapshot, load_history, save_history
 from .report import save
 from .sources import collect
 
@@ -20,8 +21,11 @@ def main():
     if not any(provider["included"] for provider in coverage):
         parser.exit(1, "All sources failed. The previous report was kept.\n")
     report = analyse(stories, coverage, end)
+    archive = args.output / "history.json"
+    history = add_snapshot(load_history(archive), report)
     save(report, args.output)
-    print(f"Wrote {args.output / 'index.html'} and {args.output / 'report.json'}")
+    save_history(archive, history)
+    print(f"Wrote {args.output / 'index.html'} {args.output / 'report.json'} and {archive}")
 
 
 if __name__ == "__main__":

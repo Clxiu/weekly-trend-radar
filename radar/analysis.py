@@ -3,6 +3,7 @@ import math
 import re
 from collections import Counter, defaultdict
 from datetime import timedelta
+from hashlib import sha256
 from urllib.parse import urlsplit
 
 STOP = frozenset("""
@@ -14,11 +15,11 @@ ai artificial intelligence model models large language generative technology tec
 TOKEN = re.compile(r"[a-z][a-z0-9-]{1,23}", re.IGNORECASE)
 
 
-def features(title):
+def features(title, excluded=STOP):
     words = [part.lower().strip("-") for part in TOKEN.findall(title)]
-    return ({word for word in words if word and word not in STOP}
+    return ({word for word in words if word and word not in excluded}
             | {f"{left} {right}" for left, right in zip(words, words[1:])
-               if left not in STOP and right not in STOP and left and right})
+               if left not in excluded and right not in excluded and left and right})
 
 
 def deduplicate(stories):
@@ -120,7 +121,11 @@ def topic_clusters(groups, sets):
             story = group["story"]
             items.append({"title": story.title, "date": story.date.isoformat(),
                           "links": [{"url": link, "source": provider} for link, provider in sorted(group["links"])[:6]]})
-        topics.append({"label": groups[representative]["story"].title, "size": len(members),
+        anchor = groups[representative]["story"]
+        dates = [groups[index]["story"].date for index in members]
+        topic_id = sha256(anchor.url.encode("utf-8")).hexdigest()[:16]
+        topics.append({"id": topic_id, "label": anchor.title, "size": len(members),
+                       "first_seen": min(dates).isoformat(), "last_seen": max(dates).isoformat(),
                        "sources": publishers, "keywords": keywords, "evidence": items})
     return sorted(topics, key=lambda topic: (-len(topic["sources"]), -topic["size"], topic["label"]))[:10]
 
@@ -134,10 +139,11 @@ def analyse(stories, coverage, end):
     current_terms = [features(group["story"].title) for group in current]
     previous_terms = [features(group["story"].title) for group in previous]
     words = trending_terms(current_terms, previous_terms)
+    all_current_counts = counts(features(group["story"].title, frozenset()) for group in current)
     for word in words:
         word["examples"] = [{"title": group["story"].title, "url": group["story"].url}
                             for group, terms in zip(current, current_terms)
                             if word["term"] in terms][:4]
-    return {"schema_version": 1, "generated_at": end.isoformat(), "current_start": middle.isoformat(),
+    return {"schema_version": 2, "generated_at": end.isoformat(), "current_start": middle.isoformat(),
             "previous_start": start.isoformat(), "current_count": len(current), "previous_count": len(previous),
-            "coverage": coverage, "trending_words": words, "topics": topic_clusters(current, current_terms)}
+            "coverage": coverage, "term_counts": all_current_counts, "trending_words": words, "topics": topic_clusters(current, current_terms)}

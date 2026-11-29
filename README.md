@@ -12,7 +12,7 @@ Python 3.11 or newer is required. The collector and report generator use the sta
 python -m radar
 ```
 
-Open `out/index.html` in a browser. The same run writes `out/report.json` for the MCP server. Use `python -m radar --output reports` to choose a different output directory.
+Open `out/index.html` in a browser. The same run writes `out/report.json` and updates the weekly archive at `out/history.json`. Use `python -m radar --output reports` to choose a different output directory.
 
 ## What the report shows
 
@@ -24,7 +24,7 @@ The default sources are [GDELT DOC](https://blog.gdeltproject.org/gdelt-doc-2-0-
 
 ## Automatic refresh
 
-The [GitHub Actions workflow](.github/workflows/radar.yml) runs daily at 03:17 UTC, on pushes to `main` that change the collector, tests, or workflow, and on manual dispatch. In the run summary, download the **trend-report** artifact and open its `index.html`. The archive includes the JSON file for use with MCP.
+The [GitHub Actions workflow](.github/workflows/radar.yml) runs daily at 03:17 UTC, on pushes to `main` that change the collector, tests, or workflow, and on manual dispatch. In the run summary, download the **trend-report** artifact and open its `index.html`. The artifact includes both JSON files for MCP. The workflow keeps up to 26 weekly snapshots on the `trend-history` branch so later runs can build on them.
 
 ## MCP and development
 
@@ -36,4 +36,4 @@ python -m radar
 python mcp_server.py
 ```
 
-The server waits for an MCP client on stdin. See the [MCP setup guide](docs/mcp.md) for client configuration and tool examples. Run local checks with `python -m unittest discover -s tests`.
+The server waits for an MCP client on stdin. Its tools can query the current report, compare a term across saved weeks, or explain the ranking of a topic. See the [MCP setup guide](docs/mcp.md) for client configuration and tool examples. Run local checks with `python -m unittest discover -s tests`.
