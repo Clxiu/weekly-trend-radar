@@ -27,6 +27,8 @@ The default sources are [GDELT DOC](https://blog.gdeltproject.org/gdelt-doc-2-0-
 
 The [GitHub Actions workflow](.github/workflows/radar.yml) runs daily at 03:17 UTC, on pushes to `main` that change the collector, tests, or workflow, and on manual dispatch. In the run summary, download the **trend-report** artifact and open its `index.html`. The artifact includes both JSON files for MCP. The workflow keeps up to 26 weekly snapshots on the `trend-history` branch so later runs can build on them.
 
+The workflow also exports a public JSON snapshot to this repository’s `trend-history` branch for [MyWeb](https://github.com/Clxiu/MyWeb). The website reads that file directly, so a trend update needs no portfolio redeployment.
+
 ## MCP and development
 
 Install the optional MCP SDK inside a Python environment, generate a report, and start the read-only stdio server.

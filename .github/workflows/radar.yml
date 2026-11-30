@@ -43,7 +43,7 @@ jobs:
             echo 'exists=false' >> "$GITHUB_OUTPUT"
           fi
       - run: python -m radar
-      - name: Save weekly history
+      - name: Save weekly history and publish portfolio snapshot
         env:
           ARCHIVE_EXISTS: ${{ steps.history.outputs.exists }}
         run: |
@@ -55,7 +55,8 @@ jobs:
             git -C "$archive" switch --orphan trend-history
           fi
           cp out/history.json "$archive/history.json"
-          git -C "$archive" add -- history.json
+          python -m radar.publish out "$archive/snapshot.json"
+          git -C "$archive" add -- history.json snapshot.json
           if git -C "$archive" diff --cached --quiet; then
             exit 0
           fi

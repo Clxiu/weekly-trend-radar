@@ -31,10 +31,14 @@ If a provider fails in either window, it is excluded from both windows and the r
 
 `history.json` uses archive schema version 1 and keys snapshots by UTC ISO week. Each snapshot stores the latest successful seven-day sample generated in that week, including its exact window dates, headline count, full term counts, and source coverage. Runs in the same week replace that week's snapshot. Up to 26 weeks are retained. A missing week, an empty sample, and an observed term with zero mentions are distinct.
 
-GitHub Actions restores this file from the repository's `trend-history` branch and saves the refreshed file back to the branch. The branch contains the archive only. Downloading the latest report artifact gives a client the current report and its history. Historical points begin with the first run of this version, and the report retains the provider coverage of each snapshot.
+GitHub Actions restores this file from the repository's `trend-history` branch and saves the refreshed file back to the branch. The branch contains the archive and the published snapshot. Downloading the latest report artifact gives a client the current report and its history. Historical points begin with the first run of this version, and the report retains the provider coverage of each snapshot.
 
 ## Publisher feeds and weekly briefing
 
 The [Ars Technica AI](https://arstechnica.com/ai/feed/), [MIT News AI](https://news.mit.edu/topic/mitartificial-intelligence2-rss.xml), [Hugging Face](https://huggingface.co/blog/feed.xml), and [OpenAI News](https://openai.com/news/rss.xml) feeds contribute public headlines, dates, and URLs. A feed that does not reach the beginning of the earlier comparison window is used for current topic evidence only. Term counts and historical shares use providers with comparable samples in both windows.
 
 The weekly briefing picks the top-ranked cluster and summarises its coverage dates, headline and publisher counts, and shared keywords. It shows up to three representative headlines, preferring different domains. It uses only the report data and can be empty when there is insufficient coverage to form a cluster.
+
+## Portfolio publication
+
+Each successful refresh exports the selected public report fields and weekly term archive as one `snapshot.json` file alongside `history.json` on this repository’s `trend-history` branch. The same commit updates both files. The portfolio reads `snapshot.json` from this public branch and displays its bundled backup if the remote snapshot is unavailable.
